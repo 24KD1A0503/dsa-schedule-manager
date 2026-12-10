@@ -28,6 +28,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
+  const [syncedUid, setSyncedUid] = useState<string | null>(null); // set only after cloud data has been loaded for this user
   const [showAuth, setShowAuth] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const skewRef = useRef(0);
@@ -46,6 +47,7 @@ export default function App() {
     return () => { clearInterval(t); sub.subscription.unsubscribe(); };
   }, []);
   useEffect(() => {
+    setSyncedUid(null);
     if (!uid) return;
     (async () => {
       try {
@@ -54,6 +56,7 @@ export default function App() {
         if (!Object.keys(remote.completions).length && Object.keys(local.completions).length && confirm('Upload this device\'s local progress to your account?')) {
           await store.replaceAll(uid, local); setState(local);
         } else { setState(remote); store.writeCache(remote); }
+        setSyncedUid(uid);
       } catch (e) { flash('Could not load cloud data — showing local cache. ' + (e as Error).message); }
     })();
   }, [uid]);
@@ -74,7 +77,7 @@ export default function App() {
   const tz = state.timezone, roll = state.dayStartHour;
   const today = sim ?? studyDate(now, tz, roll);
   const sch = useMemo(() => computeSchedule(allDays, state, today), [state, today]);
-  useEffect(() => { if (uid) store.saveSchedule(uid, state, sch.projectedFinish, sch.delayDays).catch(() => {}); }, [uid, state.startDate, state.timezone, state.restDays.join(), state.refill, state.graceMinutes, state.dayStartHour, sch.projectedFinish, sch.delayDays]); // eslint-disable-line
+  useEffect(() => { if (uid && syncedUid === uid) store.saveSchedule(uid, state, sch.projectedFinish, sch.delayDays).catch(() => {}); }, [uid, syncedUid, state.startDate, state.timezone, state.restDays.join(), state.refill, state.graceMinutes, state.dayStartHour, sch.projectedFinish, sch.delayDays]); // eslint-disable-line
 
   // ---- mutations (always optimistic + cached; cloud write best-effort with visible failure)
   const commit = useCallback(async (next: UserState, ids: number[] = [], ev?: 'complete' | 'undo') => {
