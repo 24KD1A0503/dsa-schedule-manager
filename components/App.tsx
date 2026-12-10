@@ -27,6 +27,7 @@ export default function App() {
   const [lv, setLv] = useState<number | null>(null);
   const [toast, setToast] = useState('');
   const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
   const [showAuth, setShowAuth] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const skewRef = useRef(0);
@@ -103,6 +104,20 @@ export default function App() {
     try { const next = store.parseBackup(await f.text()); if (!confirm('Replace current progress with this backup?')) return;
       setState(next); store.writeCache(next); if (uid) await store.replaceAll(uid, next); flash('Backup imported'); }
     catch (e) { flash('Import failed: ' + (e as Error).message); }
+  };
+  const google = async () => {
+    const { error } = await store.sb!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+    if (error) flash(error.message);
+  };
+  const pwSignIn = async () => {
+    const { error } = await store.sb!.auth.signInWithPassword({ email, password: pw });
+    if (error) flash(error.message); else setShowAuth(false);
+  };
+  const pwSignUp = async () => {
+    if (pw.length < 8) { flash('Use at least 8 characters for the password'); return; }
+    const { data, error } = await store.sb!.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin } });
+    if (error) { flash(error.message); return; }
+    if (data.session) setShowAuth(false); else flash('Account created — check your email to confirm it, then sign in');
   };
   const signIn = async () => {
     const { error } = await store.sb!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } });
@@ -297,9 +312,17 @@ export default function App() {
       {lvTask && <LearningView task={lvTask.task} dayLabel={`Day ${lvTask.day.dayNo} · ${fmt(lvTask.day.date)}`} done={!!state.completions[lv!]} doneOn={state.completions[lv!] ? studyDate(state.completions[lv!], tz, roll) : undefined} today={today} onBackdate={(d) => backdate(lv!, d)} meta={state.meta[lv!] || {}}
         onMeta={(m) => setMeta(lv!, m)} onToggle={() => toggle(lv!)} onClose={() => setLv(null)} />}
       {showAuth && (
-        <div className="modal" onClick={() => setShowAuth(false)}><div className="card pad stack" style={{ width: 360 }} onClick={(e) => e.stopPropagation()}>
-          <b>Sign in with a magic link</b><input className="f" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="btn p" onClick={signIn} disabled={!email}>Email me a link</button></div></div>)}
+        <div className="modal" onClick={() => setShowAuth(false)}><div className="card pad stack" style={{ width: 380 }} onClick={(e) => e.stopPropagation()}>
+          <b>Sign in</b>
+          <button className="btn p" onClick={google}>Continue with Google</button>
+          <div className="meta" style={{ textAlign: 'center' }}>or use email</div>
+          <input className="f" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="f" type="password" autoComplete="current-password" placeholder="Password (8+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn p" style={{ flex: 1 }} onClick={pwSignIn} disabled={!email || !pw}>Sign in</button>
+            <button className="btn" style={{ flex: 1 }} onClick={pwSignUp} disabled={!email || !pw}>Create account</button>
+          </div>
+          <button className="btn" onClick={signIn} disabled={!email}>Email me a magic link instead</button></div></div>)}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
