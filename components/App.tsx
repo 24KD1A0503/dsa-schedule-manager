@@ -13,7 +13,7 @@ type Tab = 'day' | 'upcoming' | 'overdue' | 'completed' | 'all';
 const sprintOfDay = new Map(allDays.map((d) => [d.dayNo, d.sprintNo]));
 const est = (id: number) => taskIndex.get(id)!.task.est;
 
-export default function App() {
+function Dashboard() {
   const [state, setState] = useState<UserState>(emptyState(store.TZ));
   const [uid, setUid] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -329,4 +329,12 @@ export default function App() {
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
+}
+
+/** Render only in the browser: the page depends on the real current date, so server-rendered HTML would never match. */
+export default function App() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return <div className="app"><div className="empty" style={{ marginTop: 80 }}>Loading your schedule…</div></div>;
+  return <Dashboard />;
 }

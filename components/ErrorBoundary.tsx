@@ -5,7 +5,7 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
   state = { err: null as string | null };
   static getDerivedStateFromError(e: unknown) { return { err: String((e as Error)?.message ?? e) }; }
   componentDidMount() {
-    window.addEventListener('error', (e) => this.setState({ err: e.message }));
+    window.addEventListener('error', (e) => { if (/Minified React error #(418|419|422|423|425)|hydrat/i.test(e.message)) return; /* recoverable: React re-renders on the client */ this.setState({ err: e.message }); });
     window.addEventListener('unhandledrejection', (e) => console.error('Unhandled:', e.reason));
   }
   render() {
